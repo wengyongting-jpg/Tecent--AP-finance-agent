@@ -1,0 +1,4 @@
+data/*.db
+data/attachments/
+__pycache__/
+*.pyc

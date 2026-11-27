@@ -1,0 +1,65 @@
+{
+  "schema_version": "1.0",
+  "robot": "UiPath-AP-OCR-01",
+  "process": "AP_Invoice_Extraction",
+  "extracted_at": "2026-11-27T00:39:53",
+  "source_file": "INV_0005.pdf",
+  "fields": {
+    "invoice_number": {
+      "value": "INV-LO-20931",
+      "confidence": 0.99
+    },
+    "vendor_name": {
+      "value": "Lumen Office Supplies Pte Ltd",
+      "confidence": 0.97
+    },
+    "vendor_tax_id": {
+      "value": "201234567A",
+      "confidence": 0.96
+    },
+    "invoice_date": {
+      "value": "2026-11-15",
+      "confidence": 0.98
+    },
+    "currency": {
+      "value": "SGD",
+      "confidence": 0.99
+    },
+    "po_number": {
+      "value": "PO-45001",
+      "confidence": 0.97
+    },
+    "subtotal": {
+      "value": 3000.0,
+      "confidence": 0.98
+    },
+    "tax_amount": {
+      "value": 270.0,
+      "confidence": 0.98
+    },
+    "total_amount": {
+      "value": 3270.0,
+      "confidence": 0.99
+    }
+  },
+  "line_items": [
+    {
+      "line_no": 1,
+      "po_line": 1,
+      "description": "A4 Copy Paper 80gsm (ream)",
+      "quantity": 200,
+      "unit_price": 5.8,
+      "amount": 1160.0,
+      "confidence": 0.96
+    },
+    {
+      "line_no": 2,
+      "po_line": 2,
+      "description": "Toner Cartridge HP 26A",
+      "quantity": 20,
+      "unit_price": 92.0,
+      "amount": 1840.0,
+      "confidence": 0.96
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "schema_version": "1.0",
+  "robot": "UiPath-AP-OCR-01",
+  "process": "AP_Invoice_Extraction",
+  "extracted_at": "2026-11-27T00:39:53",
+  "source_file": "INV_0006.pdf",
+  "fields": {
+    "invoice_number": {
+      "value": "INV-GF-1190",
+      "confidence": 0.99
+    },
+    "vendor_name": {
+      "value": "Greenfeld Facility Servces Pte Ltd",
+      "confidence": 0.92
+    },
+    "vendor_tax_id": {
+      "value": "201998765E",
+      "confidence": 0.96
+    },
+    "invoice_date": {
+      "value": "2026-11-23",
+      "confidence": 0.98
+    },
+    "currency": {
+      "value": "SGD",
+      "confidence": 0.99
+    },
+    "po_number": {
+      "value": "PO-45005",
+      "confidence": 0.97
+    },
+    "subtotal": {
+      "value": 2250.0,
+      "confidence": 0.98
+    },
+    "tax_amount": {
+      "value": 202.5,
+      "confidence": 0.98
+    },
+    "total_amount": {
+      "value": 2452.5,
+      "confidence": 0.99
+    }
+  },
+  "line_items": [
+    {
+      "line_no": 1,
+      "po_line": 1,
+      "description": "Water Filter Cartridge",
+      "quantity": 50,
+      "unit_price": 45.0,
+      "amount": 2250.0,
+      "confidence": 0.96
+    }
+  ]
+}
