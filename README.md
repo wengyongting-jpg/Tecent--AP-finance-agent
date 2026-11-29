@@ -7,6 +7,8 @@
 
 **评估证据：[评估卡](docs/evaluation-card.md)**（28 项测试、9 个内部场景一致性、公开失败案例与外部评估边界）。
 
+![AP Agent invoice queue showing rule-based risk levels and recommendations](docs/ap-agent-demo.jpg)
+
 ## 快速开始
 
 ```bash
