@@ -5,6 +5,8 @@
 在现有 **UiPath RPA（OCR + 字段提取）** 之上增加一层 **AI Agent 预审**：规则校验 → 三单匹配 → 异常分析 → 人工审批 → 模拟 ERP 待入账 → 全程可追溯。
 **不替代 RPA，不连真实 ERP，不做付款。**
 
+**评估证据：[评估卡](docs/evaluation-card.md)**（28 项测试、9 个内部场景一致性、公开失败案例与外部评估边界）。
+
 ## 快速开始
 
 ```bash
@@ -17,7 +19,7 @@ python -m streamlit run app.py
 打开后：**Invoice Queue → “Scan folder & run pre-review”**，即可读入 `data/uipath_output/` 下 9 张示例发票（JSON + PDF + PNG）。
 
 ```bash
-python -m unittest discover -s tests -v   # 核心流程端到端测试（无需 Streamlit）
+python -m unittest discover -s tests -v   # 28 项核心流程、护栏与金额测试（无需 Streamlit）
 python tests/smoke_ui.py                  # UI 冒烟测试（用 stub 代替 Streamlit）
 python generate_samples.py --overwrite    # 重新生成示例数据
 ```
