@@ -11,6 +11,8 @@
 
 ## 快速开始
 
+macOS / Linux：
+
 ```bash
 git clone https://github.com/wengyongting-jpg/Tecent--AP-finance-agent.git
 cd Tecent--AP-finance-agent
@@ -18,7 +20,18 @@ python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ```
 
+Windows PowerShell（Python Launcher）：
+
+```powershell
+git clone https://github.com/wengyongting-jpg/Tecent--AP-finance-agent.git
+cd Tecent--AP-finance-agent
+py -3.12 -m pip install -r requirements.txt
+py -3.12 -m streamlit run app.py
+```
+
 打开后：**Invoice Queue → “Scan folder & run pre-review”**，即可读入 `data/uipath_output/` 下 9 张示例发票（JSON + PDF + PNG）。
+
+以下测试命令使用 macOS / Linux；Windows 将 `python` 替换为 `py -3.12`。
 
 ```bash
 python -m unittest discover -s tests -v   # 28 项核心流程、护栏与金额测试（无需 Streamlit）
