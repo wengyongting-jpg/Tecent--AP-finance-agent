@@ -6,9 +6,10 @@
 ## 快速开始
 
 ```bash
-cd ap_agent
-pip install -r requirements.txt
-streamlit run app.py
+git clone https://github.com/wengyongting-jpg/Tecent--AP-finance-agent.git
+cd Tecent--AP-finance-agent
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
 ```
 
 打开后：**Invoice Queue → “Scan folder & run pre-review”**，即可读入 `data/uipath_output/` 下 9 张示例发票（JSON + PDF + PNG）。
@@ -19,7 +20,7 @@ python tests/smoke_ui.py                  # UI 冒烟测试（用 stub 代替 St
 python generate_samples.py --overwrite    # 重新生成示例数据
 ```
 
-可选：设置 `ANTHROPIC_API_KEY` 并 `pip install anthropic`，Agent 会用 LLM 改写分析叙述（带护栏，见下文）。不设置则使用离线的“规则驱动推理”，Demo 完全可跑。
+可选：设置 `ANTHROPIC_API_KEY`（`requirements.txt` 已包含 `anthropic`），Agent 会用 LLM 改写分析叙述（带护栏，见下文）。不设置则使用离线的“规则驱动推理”，Demo 完全可跑。
 
 ## 架构
 
