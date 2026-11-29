@@ -45,7 +45,7 @@ python generate_samples.py --overwrite    # 重新生成示例数据
 ```
 
 ```
-ap_agent/
+Tecent--AP-finance-agent/
 ├── app.py                 Streamlit 界面（队列 / 审核 / 模拟ERP / 审计 / 主数据与设置）
 ├── config.py              容差、必填字段、状态、Agent 模式
 ├── core/
