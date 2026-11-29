@@ -3,6 +3,7 @@ Run:  streamlit run app.py
 """
 import base64
 import json
+from decimal import Decimal
 from pathlib import Path
 
 import pandas as pd
@@ -46,7 +47,7 @@ def status_badge(s):
 
 
 def money(cur, v):
-    return f"{cur or ''} {v:,.2f}".strip() if isinstance(v, (int, float)) else "—"
+    return f"{cur or ''} {v:,.2f}".strip() if isinstance(v, (int, float, Decimal)) else "—"
 
 
 # ---------------------------------------------------------------- bootstrap ---

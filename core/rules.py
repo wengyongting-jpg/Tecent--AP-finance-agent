@@ -10,9 +10,14 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 from difflib import SequenceMatcher
 
 import config as C
+
+_ZERO = Decimal("0")
+_HALF_CENT = Decimal("0.005")
+_EPSILON = Decimal("1e-9")
 
 SEV_ORDER = {"Info": 0, "Low": 1, "Medium": 2, "High": 3, "Critical": 4}
 _SUFFIX = {"pte", "ltd", "limited", "co", "inc", "llc", "sdn", "bhd", "corp",
@@ -23,15 +28,14 @@ _SUFFIX = {"pte", "ltd", "limited", "co", "inc", "llc", "sdn", "bhd", "corp",
 def num(x):
     if x is None or isinstance(x, bool):
         return None
-    if isinstance(x, (int, float)):
-        return float(x)
     s = str(x).strip().replace("S$", "").replace("$", "").replace(",", "")
     if not s:
         return None
     try:
-        return float(s)
-    except ValueError:
+        value = Decimal(s)
+    except (InvalidOperation, ValueError):
         return None
+    return value if value.is_finite() else None
 
 
 def blank(v) -> bool:
@@ -105,8 +109,8 @@ class Ctx:
     match: list = field(default_factory=list)
 
 
-def received_qty(c: Ctx, line_no) -> float:
-    return sum(g["lines"].get(line_no, 0.0) for g in c.grs)
+def received_qty(c: Ctx, line_no) -> Decimal:
+    return sum((num(g["lines"].get(line_no)) or _ZERO for g in c.grs), _ZERO)
 
 
 def build_match(c: Ctx) -> list:
@@ -141,20 +145,21 @@ def build_match(c: Ctx) -> list:
         else:
             pl = pol[p]
             rec = received_qty(c, p)
-            prior = c.prior_qty.get(p, 0.0)
-            avail = max(rec - prior, 0.0)
+            prior = num(c.prior_qty.get(p)) or _ZERO
+            avail = max(rec - prior, _ZERO)
+            po_price = num(pl["unit_price"])
             var = None
-            if price is not None and pl["unit_price"]:
-                var = (price - pl["unit_price"]) / pl["unit_price"]
-            pstat = "n/a" if var is None else ("OK" if abs(var) <= C.PRICE_TOL_PCT + 1e-9 else "Variance")
+            if price is not None and po_price:
+                var = (price - po_price) / po_price
+            pstat = "n/a" if var is None else ("OK" if abs(var) <= C.PRICE_TOL_PCT + _EPSILON else "Variance")
             if not c.grs:
                 qstat = "No receipt"
             elif qty is None:
                 qstat = "n/a"
             else:
-                qstat = "OK" if qty <= avail + C.QTY_TOL + 1e-9 else "Exceeds receipt"
-            row.update(po_description=pl["description"], uom=pl["uom"], po_qty=pl["quantity"],
-                       po_price=pl["unit_price"], received=rec, prior_invoiced=prior,
+                qstat = "OK" if qty <= avail + C.QTY_TOL + _EPSILON else "Exceeds receipt"
+            row.update(po_description=pl["description"], uom=pl["uom"], po_qty=num(pl["quantity"]),
+                       po_price=po_price, received=rec, prior_invoiced=prior,
                        billable_qty=avail, price_var_pct=var, price_status=pstat, qty_status=qstat)
         rows.append(row)
     return rows
@@ -262,15 +267,16 @@ def r04_duplicate(c: Ctx):
         same_vendor = (vk and o["vendor_key"] == vk) or (tk and o["tax_key"] == tk)
         if not same_vendor:
             continue
+        other_total = num(o["total"])
         if o["inv_key"] == inv_key:
-            same_amt = total is not None and o["total"] is not None and abs(total - o["total"]) < 0.005
+            same_amt = total is not None and other_total is not None and abs(total - other_total) < _HALF_CENT
             issues.append(issue("DUPLICATE_INVOICE", "High", [
                 f"Invoice {c.fields.get('invoice_number')} from this vendor already exists as internal "
                 f"ID #{o['id']} (status: {o['status']}, source: {o['source_file']})",
                 "Amount is identical to the earlier submission" if same_amt else
                 f"Amount differs from earlier submission ({fmt(total) if total is not None else 'n/a'} vs "
-                f"{fmt(o['total']) if o['total'] is not None else 'n/a'})"]))
-        elif total is not None and o["total"] is not None and abs(total - o["total"]) < 0.005 \
+                f"{fmt(other_total) if other_total is not None else 'n/a'})"]))
+        elif total is not None and other_total is not None and abs(total - other_total) < _HALF_CENT \
                 and d and o["date"] == d:
             issues.append(issue("POSSIBLE_DUPLICATE", "Medium", [
                 f"Same vendor, date ({d}) and amount ({fmt(total)}) as internal ID #{o['id']} "
@@ -328,7 +334,7 @@ def r06_arithmetic(c: Ctx):
             facts.append(f"Line {l.get('line_no')}: {q:g} x {fmt(p)} = {fmt(q * p)}, but line amount is {fmt(a)}")
     issues = [issue("AMOUNT_ARITHMETIC", "Medium", facts)] if facts else []
     if sub and tax is not None and sub > 0:
-        exp = c.po["tax_rate"] if c.po else C.DEFAULT_TAX_RATE
+        exp = num(c.po["tax_rate"]) if c.po else C.DEFAULT_TAX_RATE
         rate = tax / sub
         if abs(rate - exp) > C.TAX_RATE_TOL:
             tax_issue.append(issue("TAX_RATE_ANOMALY", "Medium", [
@@ -341,7 +347,7 @@ def r06_arithmetic(c: Ctx):
 def r07_price(c: Ctx):
     if not c.po:
         return skip("R07", "Unit price vs PO", "Skipped: no valid PO to compare against")
-    issues, worst = [], 0.0
+    issues, worst = [], _ZERO
     for r in c.match:
         if r["price_status"] == "Not on PO":
             issues.append(issue("LINE_NOT_ON_PO", "High", [
@@ -349,7 +355,7 @@ def r07_price(c: Ctx):
         elif r["price_status"] == "Variance":
             var = r["price_var_pct"]
             impact = (r["inv_price"] - r["po_price"]) * (r["inv_qty"] or 0)
-            issues.append(issue("PRICE_VARIANCE", "High" if abs(var) > 0.05 else "Medium", [
+            issues.append(issue("PRICE_VARIANCE", "High" if abs(var) > Decimal("0.05") else "Medium", [
                 f"Line {r['inv_line']} '{r['description']}': invoice unit price {fmt(r['inv_price'])} vs "
                 f"PO price {fmt(r['po_price'])} ({var:+.2%}); tolerance +/-{C.PRICE_TOL_PCT:.1%}",
                 f"Financial impact on this line vs PO price: {fmt(impact)} (net)"]))
@@ -385,14 +391,15 @@ def r08_quantity(c: Ctx):
 def r09_po_ceiling(c: Ctx):
     if not c.po:
         return skip("R09", "Cumulative PO value", "Skipped: no valid PO to compare against")
-    po_total = sum(l["quantity"] * l["unit_price"] for l in c.po_lines)
-    consumed = sum(c.prior_qty.get(l["line_no"], 0.0) * l["unit_price"] for l in c.po_lines)
+    po_total = sum((num(l["quantity"]) * num(l["unit_price"]) for l in c.po_lines), _ZERO)
+    consumed = sum(((num(c.prior_qty.get(l["line_no"])) or _ZERO) * num(l["unit_price"])
+                    for l in c.po_lines), _ZERO)
     this = num(c.fields.get("subtotal"))
     if this is None:
-        this = sum(num(l.get("amount")) or 0 for l in c.lines)
+        this = sum((num(l.get("amount")) or _ZERO for l in c.lines), _ZERO)
     limit = po_total * (1 + C.PO_VALUE_TOL_PCT)
     issues = []
-    if consumed + this > limit + 0.005:
+    if consumed + this > limit + _HALF_CENT:
         issues.append(issue("PO_VALUE_EXCEEDED", "High", [
             f"Previously invoiced {fmt(consumed)} + this invoice {fmt(this)} = {fmt(consumed + this)} "
             f"exceeds PO value {fmt(po_total)} (+{C.PO_VALUE_TOL_PCT:.0%} tolerance)"]))

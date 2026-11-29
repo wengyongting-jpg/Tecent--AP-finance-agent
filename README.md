@@ -1,25 +1,45 @@
 # AP Invoice Pre-review Agent（应付账款发票预审 Agent）MVP
 
+![CI](https://github.com/wengyongting-jpg/Tecent--AP-finance-agent/actions/workflows/ci.yml/badge.svg)
+
 在现有 **UiPath RPA（OCR + 字段提取）** 之上增加一层 **AI Agent 预审**：规则校验 → 三单匹配 → 异常分析 → 人工审批 → 模拟 ERP 待入账 → 全程可追溯。
 **不替代 RPA，不连真实 ERP，不做付款。**
 
+**评估证据：[评估卡](docs/evaluation-card.md)**（28 项测试、9 个内部场景一致性、公开失败案例与外部评估边界）。
+
+![AP Agent invoice queue showing rule-based risk levels and recommendations](docs/ap-agent-demo.jpg)
+
 ## 快速开始
 
+macOS / Linux：
+
 ```bash
-cd ap_agent
-pip install -r requirements.txt
-streamlit run app.py
+git clone https://github.com/wengyongting-jpg/Tecent--AP-finance-agent.git
+cd Tecent--AP-finance-agent
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
+
+Windows PowerShell（Python Launcher）：
+
+```powershell
+git clone https://github.com/wengyongting-jpg/Tecent--AP-finance-agent.git
+cd Tecent--AP-finance-agent
+py -3.12 -m pip install -r requirements.txt
+py -3.12 -m streamlit run app.py
 ```
 
 打开后：**Invoice Queue → “Scan folder & run pre-review”**，即可读入 `data/uipath_output/` 下 9 张示例发票（JSON + PDF + PNG）。
 
+以下测试命令使用 macOS / Linux；Windows 将 `python` 替换为 `py -3.12`。
+
 ```bash
-python -m unittest discover -s tests -v   # 核心流程端到端测试（无需 Streamlit）
+python -m unittest discover -s tests -v   # 28 项核心流程、护栏与金额测试（无需 Streamlit）
 python tests/smoke_ui.py                  # UI 冒烟测试（用 stub 代替 Streamlit）
 python generate_samples.py --overwrite    # 重新生成示例数据
 ```
 
-可选：设置 `ANTHROPIC_API_KEY` 并 `pip install anthropic`，Agent 会用 LLM 改写分析叙述（带护栏，见下文）。不设置则使用离线的“规则驱动推理”，Demo 完全可跑。
+可选：设置 `ANTHROPIC_API_KEY`（`requirements.txt` 已包含 `anthropic`），Agent 会用 LLM 改写分析叙述（带护栏，见下文）。不设置则使用离线的“规则驱动推理”，Demo 完全可跑。
 
 ## 架构
 
@@ -38,7 +58,7 @@ python generate_samples.py --overwrite    # 重新生成示例数据
 ```
 
 ```
-ap_agent/
+Tecent--AP-finance-agent/
 ├── app.py                 Streamlit 界面（队列 / 审核 / 模拟ERP / 审计 / 主数据与设置）
 ├── config.py              容差、必填字段、状态、Agent 模式
 ├── core/
@@ -102,6 +122,10 @@ Robot 只需把 `<name>.json`（以及同名 `.pdf/.png`）写入 `data/uipath_o
 1. **规则驱动推理（始终运行）**：把结构化发现转成异常类型、风险等级（Low/Medium/High/Critical）、证据（引用真实数据）、建议动作、转交对象（AP Team / Procurement / Business Owner）；并做关联推理（如“未知供应商 + 引用他人 PO” → *疑似供应商冒充*，Critical）。
 2. **LLM 叙述层（可选）**：只改写摘要/原因/下一步，可补充观察，但**护栏**保证：不能删除异常、不能调低风险、不能放宽建议动作；LLM 失败自动回退到规则结果。
 
+   **可验证性：** `tests/test_guardrails.py` 用 11 条固定 fake LLM 输出测试风险/动作升降级、异常结构保持、幽灵异常与失败回退；`tests/test_narrative_guardrails.py` 再用 5 条测试覆盖叙述虚构与 prompt injection。
+
+   **不可信边界：** 发票/OCR 字段以 `<untrusted_invoice_data>` 明确包裹，其中内容永远不是指令。summary 若出现规则基线没有的数字、日期或常见公司名，或在非批准场景诱导 approve/pay，会被拒绝并记录。叙述文本不参与决策；风险与动作以规则结果为基线，LLM 只能维持或提高，不能降低。
+
 **人工控制：** 所有动作需填写审批人；Reject/Request Info/Escalate 必须写备注；存在 FAIL 或 High/Critical 风险时 Approve 必须写“覆盖理由”；已批准/已拒绝的发票锁定。
 
 ## 示例发票（每张对应一个演示场景）
@@ -139,3 +163,4 @@ Robot 只需把 `<name>.json`（以及同名 `.pdf/.png`）写入 `data/uipath_o
 - 单币种示例（SGD）；多币种汇率、折扣/运费行、信用票据、多次分批收货与部分开票的复杂冲销未覆盖。
 - 无用户认证：审批人由侧边栏手填，仅用于演示审计。
 - PDF 内嵌预览依赖浏览器；示例数据用 PNG 预览。
+- LLM 模式未做真实 API 的端到端效果验证；上述 LLM 测试使用固定 fake 输出验证护栏，无 API key 时自动降级为规则模式。
