@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from datetime import date
+from decimal import Decimal
 
 import config as C
 from core import agent, db, rules
@@ -99,11 +100,11 @@ def run_pipeline(conn, invoice_id, actor="system", note="Automatic pre-review"):
                         evidence_json,created_at) VALUES(?,?,?,?,?,?,?,?)""",
                      (invoice_id, run_no, ck["code"], ck["name"], ck["status"], ck["message"],
                       json.dumps({"issues": ck["issues"], "data": ck["data"], "cannot": ck["cannot"]},
-                                 default=str), ts))
+                                 default=float), ts))
     conn.execute("""INSERT INTO validation_results(invoice_id,run_no,code,name,status,message,
                     evidence_json,created_at) VALUES(?,?,?,?,?,?,?,?)""",
                  (invoice_id, run_no, "MATCH", "Three-way match table", "INFO", "",
-                  json.dumps({"rows": ctx.match}, default=str), ts))
+                  json.dumps({"rows": ctx.match}, default=float), ts))
     conn.execute("""INSERT INTO agent_reviews(invoice_id,run_no,engine,risk_level,recommendation,route_to,
                     summary,anomalies_json,cannot_determine_json,guardrail_notes,created_at)
                     VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
@@ -111,12 +112,14 @@ def run_pipeline(conn, invoice_id, actor="system", note="Automatic pre-review"):
                   json.dumps(review["route_to"]), review["summary"], json.dumps(review["anomalies"]),
                   json.dumps(review["cannot_determine"]), json.dumps(review["guardrail_notes"]), ts))
     f = inv["cur"]["fields"]
+    total = num(f.get("total_amount"))
     status = C.S_PENDING if inv["status"] == C.S_NEW else inv["status"]
     conn.execute("""UPDATE invoices SET run_no=?, risk_level=?, recommendation=?, status=?,
                     invoice_number=?, vendor_name=?, total_amount=?, currency=?, po_number=?, updated_at=?
                     WHERE id=?""",
                  (run_no, review["risk_level"], review["recommended_action"], status,
-                  f.get("invoice_number"), f.get("vendor_name"), num(f.get("total_amount")),
+                  f.get("invoice_number"), f.get("vendor_name"),
+                  float(total) if total is not None else None,
                   f.get("currency"), f.get("po_number"), ts, invoice_id))
     n_fail = sum(c["status"] == "FAIL" for c in checks)
     n_warn = sum(c["status"] == "WARN" for c in checks)
@@ -143,7 +146,7 @@ def _same(a, b):
         return True
     na, nb = num(a), num(b)
     if na is not None and nb is not None:
-        return abs(na - nb) < 1e-9
+        return abs(na - nb) < Decimal("1e-9")
     return str(a).strip() == str(b).strip()
 
 
@@ -202,7 +205,7 @@ def update_fields(conn, invoice_id, new_fields: dict, new_lines: list | None, ed
     if not changes:
         raise ValueError("No changes detected")
     conn.execute("UPDATE invoices SET current_json=?, updated_at=? WHERE id=?",
-                 (json.dumps(cur, ensure_ascii=False), db.now(), invoice_id))
+                 (json.dumps(cur, ensure_ascii=False, default=float), db.now(), invoice_id))
     db.audit(conn, invoice_id, "FIELDS_CORRECTED", editor, f"{changes} value(s) corrected. Reason: {reason}")
     conn.commit()
     return run_pipeline(conn, invoice_id, editor, "re-run after field correction")
@@ -248,9 +251,10 @@ def _queue_erp(conn, inv, checks, actor):
     f = inv["cur"]["fields"]
     r03 = next((c for c in checks if c["code"] == "R03"), None)
     vid = (r03["evidence"].get("data", {}) or {}).get("matched_vendor_id") if r03 else None
-    lines_sum = sum(num(l.get("amount")) or 0 for l in inv["cur"]["line_items"])
-    gross = num(f.get("total_amount")) or 0.0
-    tax = num(f.get("tax_amount")) or 0.0
+    zero = Decimal("0")
+    lines_sum = sum((num(l.get("amount")) or zero for l in inv["cur"]["line_items"]), zero)
+    gross = num(f.get("total_amount")) or zero
+    tax = num(f.get("tax_amount")) or zero
     net = num(f.get("subtotal"))
     net = net if net is not None else (lines_sum or gross - tax)
     erp_id = conn.execute(
@@ -258,14 +262,15 @@ def _queue_erp(conn, inv, checks, actor):
            net_amount,tax_amount,gross_amount,posting_status,approved_by,created_at)
            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
         (inv["id"], vid, f.get("vendor_name"), f.get("invoice_number"), f.get("po_number"),
-         f.get("currency"), net, tax, gross, "Pending Posting", actor, db.now())).lastrowid
+         f.get("currency"), float(net), float(tax), float(gross), "Pending Posting", actor, db.now())).lastrowid
     doc = f"PI-{date.today().year}-{erp_id:05d}"
     conn.execute("UPDATE erp_pending SET erp_doc_no=? WHERE id=?", (doc, erp_id))
     for r in match_table(checks):
         if r.get("po_line") is not None:
             conn.execute("INSERT INTO erp_lines VALUES(?,?,?,?,?,?)",
                          (erp_id, inv["id"], str(f.get("po_number")).strip().upper(), r["po_line"],
-                          r["inv_qty"], r["inv_price"]))
+                          float(r["inv_qty"]) if r["inv_qty"] is not None else None,
+                          float(r["inv_price"]) if r["inv_price"] is not None else None))
     db.audit(conn, inv["id"], "ERP_QUEUED", "mock-erp", f"Parked document {doc} (Pending Posting)")
 
 

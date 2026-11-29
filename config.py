@@ -1,5 +1,6 @@
 """Central configuration: paths, tolerances, workflow constants."""
 import os
+from decimal import Decimal
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -9,12 +10,12 @@ ATTACH_DIR = DATA_DIR / "attachments"       # files uploaded through the dashboa
 DB_PATH = DATA_DIR / "ap_agent.db"
 
 # ---- Matching tolerances (shown on the Master Data & Settings page) ----------
-PRICE_TOL_PCT = 0.02        # invoice unit price vs PO price, +/- 2%
-QTY_TOL = 0.0               # invoiced qty may not exceed received-and-not-yet-invoiced qty
-PO_VALUE_TOL_PCT = 0.02     # cumulative invoiced value may exceed PO value by 2% (aligned with price tolerance)
-ROUNDING_TOL = 0.05         # arithmetic tolerance for subtotal/tax/total checks
-TAX_RATE_TOL = 0.005        # tolerance on effective tax rate
-DEFAULT_TAX_RATE = 0.09     # Singapore GST 9% (used when no PO is available)
+PRICE_TOL_PCT = Decimal("0.02")        # invoice unit price vs PO price, +/- 2%
+QTY_TOL = Decimal("0.0")               # invoiced qty may not exceed received-and-not-yet-invoiced qty
+PO_VALUE_TOL_PCT = Decimal("0.02")     # cumulative invoiced value may exceed PO value by 2% (aligned with price tolerance)
+ROUNDING_TOL = Decimal("0.05")         # arithmetic tolerance for subtotal/tax/total checks
+TAX_RATE_TOL = Decimal("0.005")        # tolerance on effective tax rate
+DEFAULT_TAX_RATE = Decimal("0.09")     # Singapore GST 9% (used when no PO is available)
 CONF_WARN = 0.85            # OCR confidence below this -> verify
 CONF_FAIL = 0.65            # OCR confidence below this -> must correct
 MAX_INVOICE_AGE_DAYS = 180

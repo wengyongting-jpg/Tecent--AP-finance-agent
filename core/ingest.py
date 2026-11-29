@@ -89,13 +89,14 @@ def ingest_json_bytes(conn, filename: str, content: bytes, attachments: dict | N
             preview_path = str(dest)
 
     f = cur["fields"]
+    total = num(f.get("total_amount"))
     cur_id = conn.execute(
         """INSERT INTO invoices(source_file,file_hash,pdf_path,preview_path,raw_json,current_json,
            invoice_number,vendor_name,total_amount,currency,po_number,status,run_no,ingested_at,updated_at)
            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (src, fhash, pdf_path, preview_path, json.dumps(raw, ensure_ascii=False),
-         json.dumps(cur, ensure_ascii=False), f.get("invoice_number"), f.get("vendor_name"),
-         num(f.get("total_amount")), f.get("currency"), f.get("po_number"), C.S_NEW, 0,
+         json.dumps(cur, ensure_ascii=False, default=float), f.get("invoice_number"), f.get("vendor_name"),
+         float(total) if total is not None else None, f.get("currency"), f.get("po_number"), C.S_NEW, 0,
          db.now(), db.now())).lastrowid
     db.audit(conn, cur_id, "INGESTED", f"robot:{raw.get('robot', 'UiPath')}",
              f"JSON {filename} received (source file {src})")
